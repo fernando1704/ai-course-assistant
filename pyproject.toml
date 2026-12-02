@@ -12,9 +12,6 @@ dependencies = [
     "httpx>=0.29.0",
 ]
 
-[project.scripts]
-ai-course-assistant = "ai_course_assistant:main"
-
 [build-system]
 requires = ["uv_build>=0.9.29,<0.10.0"]
 build-backend = "uv_build"
