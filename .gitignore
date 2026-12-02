@@ -1,13 +1,14 @@
-# Ambiente virtual (recriado com "uv sync")
+# Virtual environment (recreate with "uv sync")
 .venv/
 
-# Caches do Python e das ferramentas
+# Python and tooling caches
 __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 
-# Segredos e configuração local (vai ser importante na Fase 2)
+# Local configuration and secrets (see .env.example)
 .env
 
 # Editor
