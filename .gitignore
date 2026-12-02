@@ -1,0 +1,14 @@
+# Ambiente virtual (recriado com "uv sync")
+.venv/
+
+# Caches do Python e das ferramentas
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Segredos e configuração local (vai ser importante na Fase 2)
+.env
+
+# Editor
+.vscode/
