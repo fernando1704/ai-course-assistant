@@ -1,15 +1,26 @@
-from typing import Literal
+from typing import Annotated
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI
+
+from ai_course_assistant.dependencies import get_llm_client
+from ai_course_assistant.llm import LLMClient
+from ai_course_assistant.schemas import AskRequest, AskResponse, HealthResponse
 
 app = FastAPI(title="AI Course Assistant")
 
-
-class HealthResponse(BaseModel):
-    status: Literal["ok", "degraded"]
+SYSTEM_PROMPT = (
+    "You are a helpful assistant for questions about courses. Answer concisely."
+)
 
 
 @app.get("/health")
 def health() -> HealthResponse:
     return HealthResponse(status="ok")
+
+
+@app.post("/ask")
+async def ask(
+    body: AskRequest, llm: Annotated[LLMClient, Depends(get_llm_client)]
+) -> AskResponse:
+    answer = await llm.generate(prompt=body.question, system=SYSTEM_PROMPT)
+    return AskResponse(answer=answer)
