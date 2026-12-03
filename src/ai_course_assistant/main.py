@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
+from fastapi.responses import StreamingResponse
 
 from ai_course_assistant.dependencies import get_llm_client
 from ai_course_assistant.llm import LLMClient
@@ -24,3 +25,11 @@ async def ask(
 ) -> AskResponse:
     answer = await llm.generate(prompt=body.question, system=SYSTEM_PROMPT)
     return AskResponse(answer=answer)
+
+
+@app.post("/ask/stream")
+async def ask_stream(
+    body: AskRequest, llm: Annotated[LLMClient, Depends(get_llm_client)]
+) -> StreamingResponse:
+    chunks = llm.stream(prompt=body.question, system=SYSTEM_PROMPT)
+    return StreamingResponse(chunks, media_type="text/plain")

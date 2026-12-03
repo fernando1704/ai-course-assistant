@@ -1,10 +1,42 @@
-from typing import Protocol
+import json
+from collections.abc import AsyncIterator
+from typing import Any, Protocol
 
 import httpx
 
 
+def _build_messages(prompt: str, *, system: str | None = None) -> list[dict[str, str]]:
+    messages: list[dict[str, str]] = []
+    if system:
+        messages.append(
+            {
+                "role": "system",
+                "content": system,
+            }
+        )
+
+    messages.append({"role": "user", "content": prompt})
+
+    return messages
+
+
+def _build_payload(
+    model: str, prompt: str, *, system: str | None = None, stream: bool = False
+) -> dict[str, Any]:
+    return {
+        "model": model,
+        "messages": _build_messages(prompt=prompt, system=system),
+        "stream": stream,
+        "options": {"temperature": 0.3},
+    }
+
+
 class LLMClient(Protocol):
     async def generate(self, prompt: str, *, system: str | None = None) -> str: ...
+
+    def stream(
+        self, prompt: str, *, system: str | None = None
+    ) -> AsyncIterator[str]: ...
 
 
 class OllamaClient:
@@ -14,30 +46,41 @@ class OllamaClient:
         self.timeout = timeout
 
     async def generate(self, prompt: str, *, system: str | None = None) -> str:
-        messages: list[dict[str, str]] = []
-
-        if system:
-            messages.append(
-                {
-                    "role": "system",
-                    "content": system,
-                }
-            )
-
-        messages.append({"role": "user", "content": prompt})
-
-        payload = {
-            "model": self.model,
-            "messages": messages,
-            "stream": False,
-            "options": {"temperature": 0.3},
-        }
-
         async with httpx.AsyncClient(
             base_url=self.base_url, timeout=self.timeout
         ) as client:
-            response = await client.post("/api/chat", json=payload)
+            response = await client.post(
+                "/api/chat",
+                json=_build_payload(model=self.model, prompt=prompt, system=system),
+            )
             response.raise_for_status()
             data = response.json()
 
         return str(data["message"]["content"])
+
+    async def stream(
+        self, prompt: str, *, system: str | None = None
+    ) -> AsyncIterator[str]:
+        async with (
+            httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout) as client,
+            client.stream(
+                "POST",
+                "/api/chat",
+                json=_build_payload(
+                    model=self.model, prompt=prompt, system=system, stream=True
+                ),
+            ) as response,
+        ):
+            response.raise_for_status()
+            async for line in response.aiter_lines():
+                if not line:
+                    continue
+
+                data = json.loads(line)
+
+                chunk = data["message"]["content"]
+
+                if chunk:
+                    yield chunk
+                if data["done"]:
+                    break
