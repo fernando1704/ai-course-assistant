@@ -4,6 +4,8 @@ from typing import Any, Protocol
 
 import httpx
 
+from ai_course_assistant.errors import LLMError, LLMTimeoutError, LLMUnavailableError
+
 
 def _build_messages(prompt: str, *, system: str | None = None) -> list[dict[str, str]]:
     messages: list[dict[str, str]] = []
@@ -46,17 +48,28 @@ class OllamaClient:
         self.timeout = timeout
 
     async def generate(self, prompt: str, *, system: str | None = None) -> str:
-        async with httpx.AsyncClient(
-            base_url=self.base_url, timeout=self.timeout
-        ) as client:
-            response = await client.post(
-                "/api/chat",
-                json=_build_payload(model=self.model, prompt=prompt, system=system),
-            )
-            response.raise_for_status()
-            data = response.json()
+        try:
+            async with httpx.AsyncClient(
+                base_url=self.base_url, timeout=self.timeout
+            ) as client:
+                response = await client.post(
+                    "/api/chat",
+                    json=_build_payload(model=self.model, prompt=prompt, system=system),
+                )
+                response.raise_for_status()
+                data = response.json()
 
-        return str(data["message"]["content"])
+            return str(data["message"]["content"])
+        except httpx.TimeoutException as e:
+            raise LLMTimeoutError(
+                f"Timeout: LLM did not respond within {self.timeout}s"
+            ) from e
+        except httpx.ConnectError as e:
+            raise LLMUnavailableError(
+                f"Could not connect to Ollama at {self.base_url}"
+            ) from e
+        except httpx.HTTPError as e:
+            raise LLMError(f"Ollama request failed: {e}") from e
 
     async def stream(
         self, prompt: str, *, system: str | None = None
