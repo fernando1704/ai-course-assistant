@@ -11,4 +11,5 @@ def get_llm_client(settings: Annotated[Settings, Depends(get_settings)]) -> LLMC
         base_url=settings.ollama_base_url,
         model=settings.ollama_chat_model,
         timeout=settings.ollama_timeout,
+        temperature=settings.ollama_temperature,
     )

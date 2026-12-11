@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "llama3.2"
     ollama_timeout: float = 60.0
+    ollama_temperature: float = 0.3
 
 
 @lru_cache

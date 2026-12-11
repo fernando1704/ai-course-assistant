@@ -24,13 +24,18 @@ def _build_messages(prompt: str, *, system: str | None = None) -> list[dict[str,
 
 
 def _build_payload(
-    model: str, prompt: str, *, system: str | None = None, stream: bool = False
+    model: str,
+    prompt: str,
+    *,
+    system: str | None = None,
+    stream: bool = False,
+    temperature: float,
 ) -> dict[str, Any]:
     return {
         "model": model,
         "messages": _build_messages(prompt=prompt, system=system),
         "stream": stream,
-        "options": {"temperature": 0.3},
+        "options": {"temperature": temperature},
     }
 
 
@@ -55,10 +60,13 @@ class LLMClient(Protocol):
 
 
 class OllamaClient:
-    def __init__(self, base_url: str, model: str, timeout: float) -> None:
+    def __init__(
+        self, base_url: str, model: str, timeout: float, temperature: float
+    ) -> None:
         self.base_url = base_url
         self.model = model
         self.timeout = timeout
+        self.temperature = temperature
 
     async def generate(self, prompt: str, *, system: str | None = None) -> str:
 
@@ -68,7 +76,12 @@ class OllamaClient:
             ) as client:
                 response = await client.post(
                     "/api/chat",
-                    json=_build_payload(model=self.model, prompt=prompt, system=system),
+                    json=_build_payload(
+                        model=self.model,
+                        prompt=prompt,
+                        system=system,
+                        temperature=self.temperature,
+                    ),
                 )
                 response.raise_for_status()
                 data = response.json()
@@ -88,7 +101,11 @@ class OllamaClient:
                     "POST",
                     "/api/chat",
                     json=_build_payload(
-                        model=self.model, prompt=prompt, system=system, stream=True
+                        model=self.model,
+                        prompt=prompt,
+                        system=system,
+                        stream=True,
+                        temperature=self.temperature,
                     ),
                 ) as response,
             ):
