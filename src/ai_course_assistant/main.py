@@ -1,9 +1,11 @@
 import logging
 from typing import Annotated
 
+import httpx
 from fastapi import Depends, FastAPI
 from fastapi.responses import StreamingResponse
 
+from ai_course_assistant.config import Settings, get_settings
 from ai_course_assistant.dependencies import get_llm_client
 from ai_course_assistant.errors import LLMError
 from ai_course_assistant.handlers import register_exception_handlers
@@ -20,8 +22,17 @@ SYSTEM_PROMPT = (
 
 
 @app.get("/health")
-def health() -> HealthResponse:
-    return HealthResponse(status="ok")
+async def health(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> HealthResponse:
+    try:
+        async with httpx.AsyncClient(base_url=settings.ollama_base_url) as client:
+            response = await client.get("/api/tags")
+            response.raise_for_status()
+
+            return HealthResponse(status="ok")
+    except httpx.HTTPError:
+        return HealthResponse(status="degraded")
 
 
 @app.post("/ask")
