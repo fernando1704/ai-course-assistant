@@ -11,6 +11,12 @@ class Settings(BaseSettings):
     ollama_timeout: float = 60.0
     ollama_temperature: float = 0.3
 
+    database_url: str = (
+        "postgresql://assistant:assistant@localhost:5432/ai_course_assistant"
+    )
+
+    ollama_embed_model: str = "nomic-embed-text"
+
 
 @lru_cache
 def get_settings() -> Settings:
