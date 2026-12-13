@@ -1,20 +1,48 @@
 import logging
+from contextlib import asynccontextmanager
 from typing import Annotated
 
+import asyncpg
 import httpx
 from fastapi import Depends, FastAPI
 from fastapi.responses import StreamingResponse
 
 from ai_course_assistant.config import Settings, get_settings
-from ai_course_assistant.dependencies import get_llm_client
+from ai_course_assistant.dependencies import (
+    get_document_repository,
+    get_embedding_client,
+    get_llm_client,
+)
+from ai_course_assistant.embeddings import EmbeddingClient
 from ai_course_assistant.errors import LLMError
 from ai_course_assistant.handlers import register_exception_handlers
 from ai_course_assistant.llm import LLMClient
-from ai_course_assistant.schemas import AskRequest, AskResponse, HealthResponse
+from ai_course_assistant.repository import DocumentRepository
+from ai_course_assistant.schemas import (
+    AskRequest,
+    AskResponse,
+    DocumentRequest,
+    DocumentResponse,
+    HealthResponse,
+    SearchRequest,
+    SearchResponse,
+    SearchResult,
+)
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="AI Course Assistant")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    pool = await asyncpg.create_pool(settings.database_url)
+    app.state.pool = pool
+    yield
+
+    await pool.close()
+
+
+app = FastAPI(title="AI Course Assistant", lifespan=lifespan)
 register_exception_handlers(app)
 SYSTEM_PROMPT = (
     "You are a helpful assistant for questions about courses. Answer concisely."
@@ -63,3 +91,37 @@ async def ask_stream(
             yield "\n[response interrupted]"
 
     return StreamingResponse(body(), media_type="text/plain")
+
+
+@app.post("/embed")
+async def embed(
+    body: DocumentRequest,
+    client: Annotated[EmbeddingClient, Depends(get_embedding_client)],
+    repository: Annotated[DocumentRepository, Depends(get_document_repository)],
+) -> DocumentResponse:
+
+    embedding = await client.embed(texts=[body.content])
+
+    await repository.insert(content=body.content, embedding=str(embedding[0]))
+
+    return DocumentResponse(message="Document stored successfully")
+
+
+@app.post("/documents/search")
+async def documents_search(
+    body: SearchRequest,
+    client: Annotated[EmbeddingClient, Depends(get_embedding_client)],
+    repository: Annotated[DocumentRepository, Depends(get_document_repository)],
+) -> SearchResponse:
+
+    embedding = await client.embed(texts=[body.query])
+    documents = await repository.search(embedding=str(embedding[0]), limit=body.limit)
+
+    response = SearchResponse(
+        results=[
+            SearchResult(content=d["content"], distance=d["distance"])
+            for d in documents
+        ]
+    )
+
+    return response
