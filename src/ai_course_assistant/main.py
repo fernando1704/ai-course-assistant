@@ -7,6 +7,7 @@ import httpx
 from fastapi import Depends, FastAPI
 from fastapi.responses import StreamingResponse
 
+from ai_course_assistant.agent import run_agent
 from ai_course_assistant.config import Settings, get_settings
 from ai_course_assistant.dependencies import (
     get_document_repository,
@@ -144,3 +145,21 @@ async def rag_stream(
             yield "\n[response interrupted]"
 
     return StreamingResponse(content=body(), media_type="text/plain")
+
+
+@app.post("/ask/agent")
+async def ask_agent(
+    body: AskRequest,
+    llm_client: Annotated[LLMClient, Depends(get_llm_client)],
+    embedding_client: Annotated[EmbeddingClient, Depends(get_embedding_client)],
+    repository: Annotated[DocumentRepository, Depends(get_document_repository)],
+) -> AskResponse:
+
+    response = await run_agent(
+        question=body.question,
+        llm_client=llm_client,
+        embedding_client=embedding_client,
+        repository=repository,
+    )
+
+    return AskResponse(answer=response)

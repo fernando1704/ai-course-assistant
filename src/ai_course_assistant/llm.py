@@ -58,6 +58,10 @@ class LLMClient(Protocol):
         self, prompt: str, *, system: str | None = None
     ) -> AsyncIterator[str]: ...
 
+    async def chat(
+        self, messages: list[dict], tools: list[dict] | None = None
+    ) -> dict: ...
+
 
 class OllamaClient:
     def __init__(
@@ -122,3 +126,23 @@ class OllamaClient:
                         yield chunk
                     if data["done"]:
                         break
+
+    async def chat(self, messages: list[dict], tools: list[dict] | None = None) -> dict:
+
+        with _translate_errors(base_url=self.base_url, timeout=self.timeout):
+            async with httpx.AsyncClient(
+                base_url=self.base_url, timeout=self.timeout
+            ) as client:
+                response = await client.post(
+                    "/api/chat",
+                    json={
+                        "model": self.model,
+                        "messages": messages,
+                        "stream": False,
+                        "options": {"temperature": self.temperature},
+                        "tools": tools,
+                    },
+                )
+                response.raise_for_status()
+                data = response.json()
+                return data
