@@ -28,6 +28,7 @@ from ai_course_assistant.schemas import (
     SearchResponse,
     SearchResult,
 )
+from ai_course_assistant.utils import build_rag_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -63,36 +64,6 @@ async def health(
         return HealthResponse(status="degraded")
 
 
-@app.post("/ask")
-async def ask(
-    body: AskRequest, llm: Annotated[LLMClient, Depends(get_llm_client)]
-) -> AskResponse:
-    answer = await llm.generate(prompt=body.question, system=SYSTEM_PROMPT)
-    return AskResponse(answer=answer)
-
-
-@app.post("/ask/stream")
-async def ask_stream(
-    body: AskRequest, llm: Annotated[LLMClient, Depends(get_llm_client)]
-) -> StreamingResponse:
-    chunks = llm.stream(prompt=body.question, system=SYSTEM_PROMPT)
-    try:
-        first_chunk = await anext(chunks)
-    except StopAsyncIteration:
-        return StreamingResponse("[empty response]", media_type="text/plain")
-
-    async def body():
-        yield first_chunk
-        try:
-            async for chunk in chunks:
-                yield chunk
-        except LLMError as e:
-            logger.warning("Error while reading chunks %s", e)
-            yield "\n[response interrupted]"
-
-    return StreamingResponse(body(), media_type="text/plain")
-
-
 @app.post("/embed")
 async def embed(
     body: DocumentRequest,
@@ -125,3 +96,51 @@ async def documents_search(
     )
 
     return response
+
+
+@app.post("/ask/rag")
+async def rag(
+    body: AskRequest,
+    llm_client: Annotated[LLMClient, Depends(get_llm_client)],
+    client: Annotated[EmbeddingClient, Depends(get_embedding_client)],
+    repository: Annotated[DocumentRepository, Depends(get_document_repository)],
+) -> AskResponse:
+    embedding = await client.embed([body.question])
+    documents = await repository.search(embedding=str(embedding[0]), limit=body.top_k)
+
+    system, prompt = build_rag_prompt(documents=documents, question=body.question)
+
+    response = await llm_client.generate(prompt=prompt, system=system)
+
+    return AskResponse(answer=response)
+
+
+@app.post("/ask/rag/stream")
+async def rag_stream(
+    body: AskRequest,
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+    client: Annotated[EmbeddingClient, Depends(get_embedding_client)],
+    repository: Annotated[DocumentRepository, Depends(get_document_repository)],
+) -> StreamingResponse:
+    embedding = await client.embed(texts=[body.question])
+    documents = await repository.search(embedding=str(embedding[0]), limit=body.top_k)
+
+    system, prompt = build_rag_prompt(documents=documents, question=body.question)
+
+    chunks = llm.stream(prompt=prompt, system=system)
+
+    try:
+        first_chunk = await anext(chunks)
+    except StopAsyncIteration:
+        return StreamingResponse("[empty response]", media_type="text/plain")
+
+    async def body():
+        yield first_chunk
+        try:
+            async for chunk in chunks:
+                yield chunk
+        except LLMError as e:
+            logger.warning("Error while reading chunks %s", e)
+            yield "\n[response interrupted]"
+
+    return StreamingResponse(content=body(), media_type="text/plain")
