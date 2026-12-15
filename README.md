@@ -1,22 +1,25 @@
 # AI Course Assistant
 
-A RAG (Retrieval-Augmented Generation) assistant that answers questions about courses. Instead of relying solely on the LLM's training data, it searches a vector database for relevant course documents and uses them as context to generate grounded answers.
+An AI-powered assistant that answers questions about courses using RAG (Retrieval-Augmented Generation) and an agent with tool calling. It runs entirely on local infrastructure with Ollama, using a vector database for semantic search and Prometheus for observability.
 
 ## How it works
 
 1. Course documents are stored as vector embeddings in PostgreSQL (pgvector)
-2. When a question arrives, the system generates an embedding for it and finds the most similar documents
-3. The retrieved documents are sent as context to a local LLM, which answers based only on them
+2. **RAG mode:** generates an embedding for the question, finds the most similar documents, and sends them as context to the LLM
+3. **Agent mode:** the LLM autonomously decides which tools to call (search, list, count documents) in a loop until it can answer the question
+4. All requests are logged and tracked with Prometheus metrics
 
 ## Stack
 
 - **Python 3.13** with FastAPI
 - **Ollama** (local LLM) — llama3.2 for chat, nomic-embed-text for embeddings
 - **PostgreSQL + pgvector** for vector similarity search
-- **Docker** for database infrastructure
+- **Docker / Docker Compose** for containerization
+- **Prometheus** metrics via prometheus-client
+- **pytest** for automated testing
+- **GitHub Actions** for CI (lint + tests)
 - **httpx** for async HTTP calls
 - **asyncpg** for async database access
-- **pydantic-settings** for configuration
 
 ## Getting started
 
@@ -59,4 +62,4 @@ fastapi dev src/ai_course_assistant/main.py
 
 ## Status
 
-Under active development. Next steps: automated tests, agents/tool calling, observability and Docker deployment.
+Core features complete: RAG pipeline, agent with tool calling, observability (logging + Prometheus), Docker deployment, and CI pipeline with GitHub Actions.
