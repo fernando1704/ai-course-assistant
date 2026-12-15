@@ -5,7 +5,8 @@ from typing import Annotated
 import asyncpg
 import httpx
 from fastapi import Depends, FastAPI
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
+from prometheus_client import generate_latest
 
 from ai_course_assistant.agent import run_agent
 from ai_course_assistant.config import Settings, get_settings
@@ -18,6 +19,7 @@ from ai_course_assistant.embeddings import EmbeddingClient
 from ai_course_assistant.errors import LLMError
 from ai_course_assistant.handlers import register_exception_handlers
 from ai_course_assistant.llm import LLMClient
+from ai_course_assistant.middleware import logging_middleware
 from ai_course_assistant.repository import DocumentRepository
 from ai_course_assistant.schemas import (
     AskRequest,
@@ -31,6 +33,7 @@ from ai_course_assistant.schemas import (
 )
 from ai_course_assistant.utils import build_rag_prompt
 
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
@@ -46,6 +49,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="AI Course Assistant", lifespan=lifespan)
 register_exception_handlers(app)
+app.middleware("http")(logging_middleware)
+
 SYSTEM_PROMPT = (
     "You are a helpful assistant for questions about courses. Answer concisely."
 )
@@ -163,3 +168,8 @@ async def ask_agent(
     )
 
     return AskResponse(answer=response)
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(content=generate_latest(), media_type="text/plain")

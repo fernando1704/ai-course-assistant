@@ -1,4 +1,6 @@
 import json
+import logging
+import time
 from collections.abc import AsyncIterator, Generator
 from contextlib import contextmanager
 from typing import Any, Protocol
@@ -6,6 +8,9 @@ from typing import Any, Protocol
 import httpx
 
 from ai_course_assistant.errors import LLMError, LLMTimeoutError, LLMUnavailableError
+from ai_course_assistant.metrics import LLM_DURATION
+
+logger = logging.getLogger(__name__)
 
 
 def _build_messages(prompt: str, *, system: str | None = None) -> list[dict[str, str]]:
@@ -73,6 +78,7 @@ class OllamaClient:
         self.temperature = temperature
 
     async def generate(self, prompt: str, *, system: str | None = None) -> str:
+        start = time.time()
 
         with _translate_errors(base_url=self.base_url, timeout=self.timeout):
             async with httpx.AsyncClient(
@@ -89,6 +95,14 @@ class OllamaClient:
                 )
                 response.raise_for_status()
                 data = response.json()
+
+            duration = time.time() - start
+            logger.info(
+                "LLM generate completed in %.2fms",
+                duration * 1000,
+            )
+
+            LLM_DURATION.labels(operation="generate").observe(duration)
 
             return str(data["message"]["content"])
 
@@ -128,6 +142,7 @@ class OllamaClient:
                         break
 
     async def chat(self, messages: list[dict], tools: list[dict] | None = None) -> dict:
+        start = time.time()
 
         with _translate_errors(base_url=self.base_url, timeout=self.timeout):
             async with httpx.AsyncClient(
@@ -145,4 +160,13 @@ class OllamaClient:
                 )
                 response.raise_for_status()
                 data = response.json()
+
+                duration = time.time() - start
+                logger.info(
+                    "LLM chat completed in %.2fms",
+                    duration * 1000,
+                )
+
+                LLM_DURATION.labels(operation="chat").observe(duration)
+
                 return data
