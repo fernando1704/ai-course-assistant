@@ -26,3 +26,15 @@ class DocumentRepository:
             )
 
             return result
+
+    async def list_all(self) -> list[dict]:
+        async with self.pool.acquire() as conn:
+            result = await conn.fetch("SELECT content FROM documents")
+
+            return result
+
+    async def count(self) -> int:
+        async with self.pool.acquire() as conn:
+            result = await conn.fetchval("SELECT COUNT(*) FROM documents")
+
+            return result

@@ -9,8 +9,10 @@ async def run_agent(
 ) -> str:
 
     system = (
-        "You are a helpful assistant. Answer the question based on the context provided. "
-        "If the context doesn't contain the answer, you can demand tools to improve the search."
+        "You are a helpful assistant that answers questions about courses. "
+        "Use the available tools to search for relevant information before answering. "
+        "Answer based ONLY on the data returned by the tools. "
+        "Do not make up information."
     )
 
     messages = _build_messages(prompt=question, system=system)
