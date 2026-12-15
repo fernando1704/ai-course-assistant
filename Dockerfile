@@ -2,11 +2,11 @@ FROM python:3.13-slim
 
 RUN pip install uv
 
-COPY pyproject.toml uv.lock ./
-
-RUN uv sync --no-dev
+COPY pyproject.toml uv.lock README.md ./
 
 COPY ./src ./src
+
+RUN uv sync --no-dev
 
 EXPOSE 8000
 
