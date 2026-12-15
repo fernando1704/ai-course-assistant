@@ -5,7 +5,6 @@ pytest discovers this file by name and makes its fixtures
 available to every test file automatically.
 """
 
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import pytest
@@ -18,7 +17,6 @@ from ai_course_assistant.dependencies import (
     get_llm_client,
 )
 from ai_course_assistant.main import app
-
 
 # ---------------------------------------------------------------------------
 # Fakes — simple implementations that satisfy the same Protocol (interface)

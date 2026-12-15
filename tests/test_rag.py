@@ -1,8 +1,8 @@
+from conftest import FakeLLMEmpty, FakeLLMError
+
 from ai_course_assistant.dependencies import get_llm_client
 from ai_course_assistant.errors import LLMError, LLMTimeoutError, LLMUnavailableError
 from ai_course_assistant.main import app
-from conftest import FakeLLMEmpty, FakeLLMError
-
 
 # ---------------------------------------------------------------------------
 # POST /ask/rag
